@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { SLASH_COMMANDS_JSON } from './_lib/commandDefinitions.js';
-import { discordFetch, timingSafeTokenMatch } from './_lib/discordRest.js';
+import { registerSlashCommandsRest, timingSafeTokenMatch } from './_lib/discordRest.js';
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
@@ -26,46 +25,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   try {
-    // Resolve exact Application ID from the token itself if DISCORD_CLIENT_ID is omitted
-    const me = await discordFetch<{ id: string; username: string }>('/users/@me');
-    const clientId = me.id || process.env.DISCORD_CLIENT_ID?.trim();
-    const guildId = process.env.DISCORD_GUILD_ID?.trim();
-
-    if (!clientId) {
-      sendJson(res, 400, { error: 'DISCORD_CLIENT_ID tidak dapat ditemukan.' });
-      return;
-    }
-
-    if (guildId) {
-      try {
-        await discordFetch(`/applications/${clientId}/guilds/${guildId}/commands`, {
-          method: 'PUT',
-          body: JSON.stringify(SLASH_COMMANDS_JSON),
-        });
-        sendJson(res, 200, {
-          ok: true,
-          bot: me.username,
-          registered: SLASH_COMMANDS_JSON.length,
-          scope: 'guild',
-        });
-        return;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : '';
-        if (!msg.includes('Missing Access')) throw err;
-      }
-    }
-
-    await discordFetch(`/applications/${clientId}/commands`, {
-      method: 'PUT',
-      body: JSON.stringify(SLASH_COMMANDS_JSON),
-    });
-
-    sendJson(res, 200, {
-      ok: true,
-      bot: me.username,
-      registered: SLASH_COMMANDS_JSON.length,
-      scope: 'global',
-    });
+    const result = await registerSlashCommandsRest();
+    sendJson(res, 200, result);
   } catch (err) {
     sendJson(res, 500, {
       ok: false,

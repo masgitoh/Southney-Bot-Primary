@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Download, ExternalLink, RefreshCw } from 'lucide-react';
-import type { BotRuntimeStatus, SlashCommandMeta } from '../types/client';
+import { parseApiJson, type BotRuntimeStatus, type SlashCommandMeta } from '../types/client';
 
 interface CommandsExportPanelProps {
   runtime: BotRuntimeStatus;
@@ -16,16 +16,20 @@ export function CommandsExportPanel({
   const [categoryFilter, setCategoryFilter] = useState<string>('Semua');
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<boolean>(false);
   const [exportFiles, setExportFiles] = useState<{ packageJson: string; indexJs: string } | null>(
     null
   );
-  const [copiedKey, setCopiedKey] = useState<'index' | 'pkg' | null>(null);
+  const [copiedKey, setCopiedKey] = useState<'index' | 'pkg' | 'endpoint' | null>(null);
+
+  const interactionsEndpoint =
+    typeof window !== 'undefined' ? `${window.location.origin}/api/interactions` : '/api/interactions';
 
   useEffect(() => {
     fetch('/api/bot/export')
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data.indexJs && data.packageJson) {
+        if (data?.indexJs && data?.packageJson) {
           setExportFiles(data);
         }
       })
@@ -40,22 +44,39 @@ export function CommandsExportPanel({
   const handleSyncCommands = async () => {
     setSyncing(true);
     setSyncMessage(null);
+    setSyncError(false);
     try {
       const res = await fetch('/api/bot/sync-commands', { method: 'POST' });
-      const data = await res.json();
+      const data = await parseApiJson<{
+        ok?: boolean;
+        count?: number;
+        registered?: number;
+        scope?: string;
+        guildCount?: number;
+        warning?: string;
+        error?: string;
+      }>(res);
       if (!res.ok) throw new Error(data.error || 'Gagal menyinkronkan slash commands.');
+      const total = data.count ?? data.registered ?? commands.length;
+      const scopeLabel =
+        data.scope === 'guild'
+          ? `Instan ke ${data.guildCount ?? 1} server + Global`
+          : 'Global Discord (tunggu hingga 1 jam)';
       setSyncMessage(
-        `${data.count} slash commands berhasil didaftarkan (${data.scope === 'guild' ? 'Instan ke Guild' : 'Global Discord'}).`
+        data.warning
+          ? `${total} slash commands terdaftar (${scopeLabel}). Catatan: ${data.warning}`
+          : `${total} slash commands berhasil didaftarkan (${scopeLabel}).`
       );
       await onRefreshStatus();
     } catch (err) {
+      setSyncError(true);
       setSyncMessage(err instanceof Error ? err.message : 'Gagal sinkronisasi.');
     } finally {
       setSyncing(false);
     }
   };
 
-  const handleCopy = async (key: 'index' | 'pkg', content: string) => {
+  const handleCopy = async (key: 'index' | 'pkg' | 'endpoint', content: string) => {
     await navigator.clipboard.writeText(content);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 1800);
@@ -69,7 +90,7 @@ export function CommandsExportPanel({
             Slash Commands & Ekspor Kode Bot
           </h2>
           <p className="mt-1 text-sm text-slate-600 max-w-2xl">
-            Bot ini berjalan langsung dari server Express saat token dikonfigurasi di Secrets, atau dapat diunduh sebagai proyek Node.js mandiri untuk VPS/Railway.
+            Bot ini mendukung HTTP Interactions untuk Vercel (<code className="font-mono text-slate-700">/api/interactions</code>) maupun mode Gateway Express/Node.js mandiri.
           </p>
         </div>
 
@@ -99,7 +120,7 @@ export function CommandsExportPanel({
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white border border-slate-200 rounded-xl p-5">
         <div>
-          <div className="text-xs text-slate-500">Status Gateway Discord</div>
+          <div className="text-xs text-slate-500">Status Koneksi Discord</div>
           <div className="mt-1 text-sm font-semibold text-slate-900">
             {runtime.connected
               ? `Terhubung sebagai ${runtime.botTag}`
@@ -119,19 +140,45 @@ export function CommandsExportPanel({
             <div>
               DISCORD_CLIENT_ID: {runtime.clientIdConfigured ? 'Tersedia' : 'Belum diisi'}
             </div>
+            <div>
+              DISCORD_PUBLIC_KEY: {runtime.publicKeyConfigured ? 'Tersedia' : 'Belum diisi (Wajib untuk Slash Command Vercel)'}
+            </div>
           </div>
         </div>
 
         <div>
-          <div className="text-xs text-slate-500">Privileged Intents Wajib</div>
+          <div className="text-xs text-slate-500">Wajib untuk Slash Command di Vercel</div>
           <div className="mt-1 text-xs text-slate-700 leading-relaxed">
-            Aktifkan <strong>Server Members Intent</strong> di Discord Developer Portal agar deteksi pergantian foto profil member berjalan otomatis.
+            Tempel URL ini ke <strong>Discord Developer Portal → General Information → Interactions Endpoint URL</strong> lalu klik <strong>Sync Slash Commands</strong> di kanan atas:
+          </div>
+          <div className="mt-2 flex items-center gap-2">
+            <code className="flex-1 min-w-0 truncate px-2.5 py-1.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-800">
+              {interactionsEndpoint}
+            </code>
+            <button
+              type="button"
+              onClick={() => handleCopy('endpoint', interactionsEndpoint)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 whitespace-nowrap shrink-0"
+            >
+              {copiedKey === 'endpoint' ? (
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+              Salin
+            </button>
           </div>
         </div>
       </div>
 
       {syncMessage && (
-        <div className="px-4 py-3 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-800">
+        <div
+          className={`px-4 py-3 rounded-lg border text-xs ${
+            syncError
+              ? 'bg-red-50 border-red-200 text-red-800'
+              : 'bg-slate-100 border-slate-200 text-slate-800'
+          }`}
+        >
           {syncMessage}
         </div>
       )}

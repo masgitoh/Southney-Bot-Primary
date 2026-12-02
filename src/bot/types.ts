@@ -94,6 +94,7 @@ export interface DiscordGuildSummary {
 export interface BotRuntimeStatus {
   tokenConfigured: boolean;
   clientIdConfigured: boolean;
+  publicKeyConfigured?: boolean;
   connected: boolean;
   connecting: boolean;
   botTag: string | null;

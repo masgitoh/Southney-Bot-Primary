@@ -10,6 +10,7 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
 
 export default async function handler(_req: IncomingMessage, res: ServerResponse): Promise<void> {
   const tokenConfigured = Boolean(process.env.DISCORD_TOKEN?.trim());
+  const publicKeyConfigured = Boolean(process.env.DISCORD_PUBLIC_KEY?.trim());
   const envClientId = process.env.DISCORD_CLIENT_ID?.trim() || null;
 
   let botTag: string | null = null;
@@ -96,13 +97,14 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
   }
 
   const inviteUrl = botId
-    ? `https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(botId)}&permissions=1099511627776&scope=bot%20applications.commands`
+    ? `https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(botId)}&permissions=1099511753238&scope=bot%20applications.commands`
     : null;
 
   sendJson(res, 200, {
     runtime: {
       tokenConfigured,
       clientIdConfigured: Boolean(botId),
+      publicKeyConfigured,
       connected,
       connecting: false,
       botTag,

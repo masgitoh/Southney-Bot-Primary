@@ -912,12 +912,13 @@ class DiscordBotManager {
     }
 
     const inviteUrl = clientId
-      ? `https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(clientId)}&permissions=1099511627776&scope=bot%20applications.commands`
+      ? `https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(clientId)}&permissions=1099511753238&scope=bot%20applications.commands`
       : null;
 
     return {
       tokenConfigured,
       clientIdConfigured: Boolean(clientId),
+      publicKeyConfigured: Boolean(process.env.DISCORD_PUBLIC_KEY?.trim()),
       connected: this.connected,
       connecting: this.connecting,
       botTag: this.client?.user?.tag ?? null,

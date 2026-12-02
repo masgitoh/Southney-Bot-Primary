@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
+import { SLASH_COMMANDS_JSON } from './commandDefinitions.js';
 
 const DISCORD_API_BASE = 'https://discord.com/api/v10';
 const STATE_CHANNEL_NAME = 'southney-bot-state';
@@ -32,7 +33,22 @@ export const DEFAULT_STATE: DiscordStateData = {
   initializedAvatars: false,
 };
 
-export async function readRawBody(req: IncomingMessage): Promise<Buffer> {
+const stateChannelCache = new Map<string, string>();
+let cachedBotId: string | null = null;
+
+export async function getBotUserId(): Promise<string> {
+  if (cachedBotId) return cachedBotId;
+  const me = await discordFetch<{ id: string }>('/users/@me');
+  cachedBotId = me.id;
+  return me.id;
+}
+
+export async function readRawBody(
+  req: IncomingMessage & { rawBody?: Buffer }
+): Promise<Buffer> {
+  if (Buffer.isBuffer(req.rawBody)) {
+    return req.rawBody;
+  }
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
@@ -46,20 +62,22 @@ export function verifyDiscordSignature(
   timestamp: string | undefined,
   publicKeyHex: string | undefined
 ): boolean {
-  if (!signatureHex || !timestamp || !publicKeyHex) return false;
-  if (!/^[0-9a-fA-F]{128}$/.test(signatureHex) || !/^[0-9a-fA-F]{64}$/.test(publicKeyHex)) {
+  const cleanKey = publicKeyHex?.trim().replace(/^["']|["']$/g, '');
+  const cleanSig = signatureHex?.trim();
+  if (!cleanSig || !timestamp || !cleanKey) return false;
+  if (!/^[0-9a-fA-F]{128}$/.test(cleanSig) || !/^[0-9a-fA-F]{64}$/.test(cleanKey)) {
     return false;
   }
 
   try {
-    const publicKeyDer = Buffer.concat([ED25519_SPKI_PREFIX, Buffer.from(publicKeyHex, 'hex')]);
+    const publicKeyDer = Buffer.concat([ED25519_SPKI_PREFIX, Buffer.from(cleanKey, 'hex')]);
     const keyObject = crypto.createPublicKey({
       key: publicKeyDer,
       format: 'der',
       type: 'spki',
     });
     const message = Buffer.concat([Buffer.from(timestamp, 'utf8'), rawBody]);
-    return crypto.verify(null, message, keyObject, Buffer.from(signatureHex, 'hex'));
+    return crypto.verify(null, message, keyObject, Buffer.from(cleanSig, 'hex'));
   } catch {
     return false;
   }
@@ -97,7 +115,7 @@ export async function discordFetch<T = unknown>(
   endpoint: string,
   options: RequestInit & { token?: string } = {}
 ): Promise<T> {
-  const token = options.token ?? process.env.DISCORD_TOKEN?.trim();
+  const token = (options.token ?? process.env.DISCORD_TOKEN)?.trim().replace(/^["']|["']$/g, '');
   if (!token) {
     throw new Error('DISCORD_TOKEN belum diatur di Environment Variables.');
   }
@@ -148,37 +166,65 @@ interface DiscordMessage {
 }
 
 async function getOrCreateStateChannel(guildId: string): Promise<string> {
-  const channels = await discordFetch<DiscordChannel[]>(`/guilds/${guildId}/channels`);
-  const existing = channels.find((ch) => ch.name === STATE_CHANNEL_NAME && ch.type === 0);
-  if (existing) return existing.id;
+  const cached = stateChannelCache.get(guildId);
+  if (cached) return cached;
 
-  // Create private channel hidden from @everyone (permission overwrite id = guildId, deny VIEW_CHANNEL = 1024)
+  const [channels, botId] = await Promise.all([
+    discordFetch<DiscordChannel[]>(`/guilds/${guildId}/channels`),
+    getBotUserId().catch(() => null),
+  ]);
+
+  const existing = channels.find((ch) => ch.name === STATE_CHANNEL_NAME && ch.type === 0);
+  if (existing) {
+    stateChannelCache.set(guildId, existing.id);
+    return existing.id;
+  }
+
+  const overwrites: { id: string; type: number; allow?: string; deny?: string }[] = [
+    {
+      id: guildId,
+      type: 0,
+      deny: '1024',
+    },
+  ];
+  if (botId) {
+    // Allow bot explicitly: VIEW_CHANNEL(1024) | SEND_MESSAGES(2048) | ATTACH_FILES(32768) | READ_MESSAGE_HISTORY(65536) = 101376
+    overwrites.push({
+      id: botId,
+      type: 1,
+      allow: '101376',
+    });
+  }
+
   const created = await discordFetch<DiscordChannel>(`/guilds/${guildId}/channels`, {
     method: 'POST',
     body: JSON.stringify({
       name: STATE_CHANNEL_NAME,
       type: 0,
       topic: 'Penyimpanan state otomatis SouthNey (jangan dihapus).',
-      permission_overwrites: [
-        {
-          id: guildId,
-          type: 0,
-          deny: '1024',
-        },
-      ],
+      permission_overwrites: overwrites,
     }),
   });
+  stateChannelCache.set(guildId, created.id);
   return created.id;
 }
 
 export async function tryLoadGuildState(guildId: string): Promise<DiscordStateData | null> {
   try {
-    const channels = await discordFetch<DiscordChannel[]>(`/guilds/${guildId}/channels`);
-    const existing = channels.find((ch) => ch.name === STATE_CHANNEL_NAME && ch.type === 0);
-    if (!existing) return null;
+    let channelId = stateChannelCache.get(guildId);
+    if (!channelId) {
+      const channels = await discordFetch<DiscordChannel[]>(`/guilds/${guildId}/channels`);
+      const existing = channels.find((ch) => ch.name === STATE_CHANNEL_NAME && ch.type === 0);
+      if (!existing) return null;
+      channelId = existing.id;
+      stateChannelCache.set(guildId, channelId);
+    }
     const messages = await discordFetch<DiscordMessage[]>(
-      `/channels/${existing.id}/messages?limit=5`
-    );
+      `/channels/${channelId}/messages?limit=5`
+    ).catch(() => {
+      stateChannelCache.delete(guildId);
+      return [] as DiscordMessage[];
+    });
     for (const msg of messages) {
       const att = msg.attachments?.find((a) => a.filename === 'state.json');
       if (!att) continue;
@@ -211,10 +257,19 @@ export async function loadGuildState(guildId: string): Promise<{
   state: DiscordStateData;
   lastMessageId: string | null;
 }> {
-  const stateChannelId = await getOrCreateStateChannel(guildId);
-  const messages = await discordFetch<DiscordMessage[]>(
-    `/channels/${stateChannelId}/messages?limit=5`
-  );
+  let stateChannelId = await getOrCreateStateChannel(guildId);
+  let messages: DiscordMessage[];
+  try {
+    messages = await discordFetch<DiscordMessage[]>(
+      `/channels/${stateChannelId}/messages?limit=5`
+    );
+  } catch {
+    stateChannelCache.delete(guildId);
+    stateChannelId = await getOrCreateStateChannel(guildId);
+    messages = await discordFetch<DiscordMessage[]>(
+      `/channels/${stateChannelId}/messages?limit=5`
+    );
+  }
 
   for (const msg of messages) {
     const att = msg.attachments?.find((a) => a.filename === 'state.json');
@@ -302,4 +357,75 @@ export function buildAvatarUrl(
   }
   const idx = discriminator === '0' ? Number((BigInt(userId) >> 22n) % 6n) : Number(discriminator) % 5;
   return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+}
+
+export async function registerSlashCommandsRest(): Promise<{
+  ok: true;
+  bot: string;
+  clientId: string;
+  count: number;
+  registered: number;
+  scope: 'guild' | 'global';
+  guildCount: number;
+  warning?: string;
+}> {
+  const me = await discordFetch<{ id: string; username: string }>('/users/@me');
+  const clientId = me.id || process.env.DISCORD_CLIENT_ID?.trim();
+  if (!clientId) {
+    throw new Error('DISCORD_CLIENT_ID tidak dapat ditemukan.');
+  }
+
+  const explicitGuildId = process.env.DISCORD_GUILD_ID?.trim();
+  const targetGuildIds: string[] = [];
+  if (explicitGuildId) {
+    targetGuildIds.push(explicitGuildId);
+  } else {
+    const guilds = await discordFetch<{ id: string }[]>('/users/@me/guilds').catch(() => []);
+    for (const g of guilds.slice(0, 10)) {
+      targetGuildIds.push(g.id);
+    }
+  }
+
+  let guildSuccessCount = 0;
+  let missingAccessSeen = false;
+
+  for (const gId of targetGuildIds) {
+    try {
+      await discordFetch(`/applications/${clientId}/guilds/${gId}/commands`, {
+        method: 'PUT',
+        body: JSON.stringify(SLASH_COMMANDS_JSON),
+      });
+      guildSuccessCount += 1;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('Missing Access')) {
+        missingAccessSeen = true;
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  // Always register global commands as well so new servers get commands too
+  await discordFetch(`/applications/${clientId}/commands`, {
+    method: 'PUT',
+    body: JSON.stringify(SLASH_COMMANDS_JSON),
+  });
+
+  let warning: string | undefined;
+  if (missingAccessSeen && guildSuccessCount === 0) {
+    warning =
+      "Bot belum memiliki izin 'applications.commands' di server Anda (gunakan tombol Invite Bot untuk meng-invite ulang dengan scope bot + applications.commands). Command didaftarkan secara global (propagasi hingga 1 jam).";
+  }
+
+  return {
+    ok: true,
+    bot: me.username,
+    clientId,
+    count: SLASH_COMMANDS_JSON.length,
+    registered: SLASH_COMMANDS_JSON.length,
+    scope: guildSuccessCount > 0 ? 'guild' : 'global',
+    guildCount: guildSuccessCount,
+    ...(warning ? { warning } : {}),
+  };
 }

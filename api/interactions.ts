@@ -6,7 +6,9 @@ import {
   readRawBody,
   sanitizeHttpUrl,
   saveGuildState,
+  tryLoadGuildState,
   verifyDiscordSignature,
+  type DiscordStateData,
 } from './_lib/discordRest.js';
 
 export const config = {
@@ -81,10 +83,11 @@ async function sendModLog(
   targetLabel: string,
   moderatorName: string,
   reason: string,
-  color: number
+  color: number,
+  preloadedState?: DiscordStateData | null
 ): Promise<void> {
-  const { state } = await loadGuildState(guildId);
-  if (!state.modLogEnabled || !state.modLogChannelId) return;
+  const state = preloadedState !== undefined ? preloadedState : await tryLoadGuildState(guildId);
+  if (!state?.modLogEnabled || !state.modLogChannelId) return;
 
   await discordFetch(`/channels/${state.modLogChannelId}/messages`, {
     method: 'POST',
@@ -122,7 +125,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
-  const interaction = JSON.parse(rawBody.toString('utf8')) as DiscordInteraction;
+  let interaction: DiscordInteraction;
+  try {
+    interaction = JSON.parse(rawBody.toString('utf8')) as DiscordInteraction;
+  } catch {
+    sendJson(res, 400, { error: 'Invalid JSON payload' });
+    return;
+  }
 
   // Discord PING verification
   if (interaction.type === 1) {
@@ -312,13 +321,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       const reason = getStringOpt(topOptions, 'alasan') ?? 'Melanggar peraturan server';
       const deleteDays = getNumberOpt(topOptions, 'hapus_hari') ?? 0;
 
-      await discordFetch(`/guilds/${guildId}/bans/${targetId}`, {
-        method: 'PUT',
-        headers: { 'X-Audit-Log-Reason': encodeURIComponent(`${reason} (oleh ${moderator.username})`) },
-        body: JSON.stringify({ delete_message_seconds: deleteDays * 86400 }),
-      });
+      const [, preState] = await Promise.all([
+        discordFetch(`/guilds/${guildId}/bans/${targetId}`, {
+          method: 'PUT',
+          headers: { 'X-Audit-Log-Reason': encodeURIComponent(`${reason} (oleh ${moderator.username})`) },
+          body: JSON.stringify({ delete_message_seconds: deleteDays * 86400 }),
+        }),
+        tryLoadGuildState(guildId),
+      ]);
 
-      await sendModLog(guildId, 'BAN', `${targetName} (<@${targetId}>)`, moderator.username, reason, 0xdc2626);
+      await sendModLog(guildId, 'BAN', `${targetName} (<@${targetId}>)`, moderator.username, reason, 0xdc2626, preState);
       sendJson(res, 200, ephemeralReply(`**${targetName}** telah di-ban. Alasan: ${reason}`));
       return;
     }
@@ -328,12 +340,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       const targetName = resolvedUsers[targetId]?.username ?? targetId;
       const reason = getStringOpt(topOptions, 'alasan') ?? 'Melanggar peraturan server';
 
-      await discordFetch(`/guilds/${guildId}/members/${targetId}`, {
-        method: 'DELETE',
-        headers: { 'X-Audit-Log-Reason': encodeURIComponent(`${reason} (oleh ${moderator.username})`) },
-      });
+      const [, preState] = await Promise.all([
+        discordFetch(`/guilds/${guildId}/members/${targetId}`, {
+          method: 'DELETE',
+          headers: { 'X-Audit-Log-Reason': encodeURIComponent(`${reason} (oleh ${moderator.username})`) },
+        }),
+        tryLoadGuildState(guildId),
+      ]);
 
-      await sendModLog(guildId, 'KICK', `${targetName} (<@${targetId}>)`, moderator.username, reason, 0xdc2626);
+      await sendModLog(guildId, 'KICK', `${targetName} (<@${targetId}>)`, moderator.username, reason, 0xdc2626, preState);
       sendJson(res, 200, ephemeralReply(`**${targetName}** telah di-kick.`));
       return;
     }
@@ -345,11 +360,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       const reason = getStringOpt(topOptions, 'alasan') ?? 'Pelanggaran tata tertib';
       const until = new Date(Date.now() + mins * 60_000).toISOString();
 
-      await discordFetch(`/guilds/${guildId}/members/${targetId}`, {
-        method: 'PATCH',
-        headers: { 'X-Audit-Log-Reason': encodeURIComponent(`${reason} (oleh ${moderator.username})`) },
-        body: JSON.stringify({ communication_disabled_until: until }),
-      });
+      const [, preState] = await Promise.all([
+        discordFetch(`/guilds/${guildId}/members/${targetId}`, {
+          method: 'PATCH',
+          headers: { 'X-Audit-Log-Reason': encodeURIComponent(`${reason} (oleh ${moderator.username})`) },
+          body: JSON.stringify({ communication_disabled_until: until }),
+        }),
+        tryLoadGuildState(guildId),
+      ]);
 
       await sendModLog(
         guildId,
@@ -357,7 +375,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         `${targetName} (<@${targetId}>)`,
         moderator.username,
         reason,
-        0xea580c
+        0xea580c,
+        preState
       );
       sendJson(res, 200, ephemeralReply(`**${targetName}** di-timeout selama **${mins} menit**.`));
       return;
@@ -368,11 +387,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       const targetName = resolvedUsers[targetId]?.username ?? targetId;
       const reason = getStringOpt(topOptions, 'alasan') ?? 'Timeout dicabut';
 
-      await discordFetch(`/guilds/${guildId}/members/${targetId}`, {
-        method: 'PATCH',
-        headers: { 'X-Audit-Log-Reason': encodeURIComponent(`${reason} (oleh ${moderator.username})`) },
-        body: JSON.stringify({ communication_disabled_until: null }),
-      });
+      const [, preState] = await Promise.all([
+        discordFetch(`/guilds/${guildId}/members/${targetId}`, {
+          method: 'PATCH',
+          headers: { 'X-Audit-Log-Reason': encodeURIComponent(`${reason} (oleh ${moderator.username})`) },
+          body: JSON.stringify({ communication_disabled_until: null }),
+        }),
+        tryLoadGuildState(guildId),
+      ]);
 
       await sendModLog(
         guildId,
@@ -380,7 +402,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         `${targetName} (<@${targetId}>)`,
         moderator.username,
         reason,
-        0x16a34a
+        0x16a34a,
+        preState
       );
       sendJson(res, 200, ephemeralReply(`Timeout **${targetName}** telah dicabut.`));
       return;
@@ -406,7 +429,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         `${targetName} (<@${targetId}>)`,
         moderator.username,
         reason,
-        0xd97706
+        0xd97706,
+        state
       );
       sendJson(
         res,
@@ -419,8 +443,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (commandName === 'warnings') {
       const targetId = getStringOpt(topOptions, 'member') ?? '';
       const targetName = resolvedUsers[targetId]?.username ?? targetId;
-      const { state } = await loadGuildState(guildId);
-      const list = state.warnings[targetId] ?? [];
+      const state = await tryLoadGuildState(guildId);
+      const list = state?.warnings[targetId] ?? [];
 
       if (list.length === 0) {
         sendJson(res, 200, ephemeralReply(`**${targetName}** tidak memiliki riwayat peringatan.`));
@@ -445,9 +469,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         return;
       }
 
-      const msgs = await discordFetch<{ id: string; author: { id: string } }[]>(
-        `/channels/${channelId}/messages?limit=${amount}`
-      );
+      const [msgs, preState] = await Promise.all([
+        discordFetch<{ id: string; author: { id: string } }[]>(
+          `/channels/${channelId}/messages?limit=${amount}`
+        ),
+        tryLoadGuildState(guildId),
+      ]);
       const twoWeeksAgo = Date.now() - 14 * 86400 * 1000;
       const filteredIds = msgs
         .filter((m) => (!filterUserId || m.author.id === filterUserId))
@@ -474,7 +501,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         `<#${channelId}>`,
         moderator.username,
         'Pembersihan pesan massal',
-        0x5865f2
+        0x5865f2,
+        preState
       );
       sendJson(res, 200, ephemeralReply(`Berhasil menghapus **${filteredIds.length}** pesan.`));
       return;
