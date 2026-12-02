@@ -4,6 +4,9 @@
   "description": "Discord bot engine for moderation, embed/text messaging, and member avatar change logs.",
   "type": "module",
   "main": "src/index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "start": "node src/index.js",
     "deploy": "node src/deploy-commands.js"
