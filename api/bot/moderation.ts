@@ -17,7 +17,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   try {
     const raw = await readRawBody(req);
     const body = JSON.parse(raw.toString('utf8') || '{}') as Record<string, unknown>;
-    const guildId = typeof body.guildId === 'string' ? body.guildId : 'demo-guild-sentinel';
+    const guildId = typeof body.guildId === 'string' ? body.guildId : 'demo-guild-southney';
     const action = typeof body.action === 'string' ? body.action : 'warn';
     const targetUsername =
       typeof body.targetUsername === 'string' ? body.targetUsername.trim().slice(0, 64) : '';

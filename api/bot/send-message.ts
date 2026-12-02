@@ -22,7 +22,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   try {
     const raw = await readRawBody(req);
     const body = JSON.parse(raw.toString('utf8') || '{}') as Record<string, unknown>;
-    const guildId = typeof body.guildId === 'string' ? body.guildId.trim() : 'demo-guild-sentinel';
+    const guildId = typeof body.guildId === 'string' ? body.guildId.trim() : 'demo-guild-southney';
     const channelId = typeof body.channelId === 'string' ? body.channelId.trim() : '';
     const mode = body.mode === 'text' ? 'text' : 'embed';
     const content = typeof body.content === 'string' ? body.content.slice(0, 2000) : '';

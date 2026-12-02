@@ -12,7 +12,7 @@ import type {
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const STATE_FILE = path.join(DATA_DIR, 'bot-state.json');
 
-export const DEFAULT_DEMO_GUILD_ID = 'demo-guild-sentinel';
+export const DEFAULT_DEMO_GUILD_ID = 'demo-guild-southney';
 
 function createInitialState(): BotStateSnapshot {
   const now = Date.now();
@@ -120,7 +120,7 @@ function createInitialState(): BotStateSnapshot {
           description:
             'Gunakan channel sesuai topik masing-masing. Semua perubahan foto profil member kini tercatat otomatis di #avatar-logs.',
           color: '#5865F2',
-          authorName: 'SentinelBot Pengumuman',
+          authorName: 'SouthNey Pengumuman',
           footerText: 'Nusantara Dev Hub · Moderasi Otomatis',
           showTimestamp: true,
           fields: [

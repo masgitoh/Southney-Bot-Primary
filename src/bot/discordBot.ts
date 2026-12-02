@@ -136,7 +136,7 @@ class DiscordBotManager {
       this.connecting = false;
       this.connected = false;
       this.lastError = err instanceof Error ? err.message : 'Gagal login ke Discord Gateway.';
-      console.error('[SentinelBot] Login error:', this.lastError);
+      console.error('[SouthNey] Login error:', this.lastError);
     }
   }
 
@@ -145,7 +145,7 @@ class DiscordBotManager {
       this.connecting = false;
       this.connected = true;
       this.lastError = null;
-      console.log(`[SentinelBot] Logged in as ${readyClient.user.tag}`);
+      console.log(`[SouthNey] Logged in as ${readyClient.user.tag}`);
 
       for (const guild of readyClient.guilds.cache.values()) {
         botStore.getOrCreateGuildConfig(guild.id, guild.name);
@@ -156,7 +156,7 @@ class DiscordBotManager {
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Gagal menyinkronkan slash commands.';
         this.lastError = msg;
-        console.warn(`[SentinelBot] Slash command sync warning: ${msg}`);
+        console.warn(`[SouthNey] Slash command sync warning: ${msg}`);
       }
     });
 
@@ -169,7 +169,7 @@ class DiscordBotManager {
       try {
         await this.handleSlashCommand(interaction);
       } catch (err) {
-        console.error('[SentinelBot] Slash command error:', err);
+        console.error('[SouthNey] Slash command error:', err);
         const message =
           err instanceof Error ? err.message : 'Terjadi kesalahan saat memproses command.';
         if (interaction.replied || interaction.deferred) {
@@ -214,7 +214,7 @@ class DiscordBotManager {
           );
         }
       } catch (err) {
-        console.error('[SentinelBot] UserUpdate avatar log error:', err);
+        console.error('[SouthNey] UserUpdate avatar log error:', err);
       }
     });
 
@@ -240,7 +240,7 @@ class DiscordBotManager {
           config.avatarLogChannelId
         );
       } catch (err) {
-        console.error('[SentinelBot] GuildMemberUpdate avatar log error:', err);
+        console.error('[SouthNey] GuildMemberUpdate avatar log error:', err);
       }
     });
   }

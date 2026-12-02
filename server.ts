@@ -278,7 +278,7 @@ async function bootstrap() {
     }
     const zipBuffer = buildDirectoryZip(engineDir);
     res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', 'attachment; filename="sentinel-discord-bot.zip"');
+    res.setHeader('Content-Disposition', 'attachment; filename="southney-discord-bot.zip"');
     res.setHeader('Content-Length', String(zipBuffer.length));
     res.send(zipBuffer);
   });
@@ -303,11 +303,11 @@ async function bootstrap() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[SentinelBot] Server listening on http://localhost:${PORT}`);
+    console.log(`[SouthNey] Server listening on http://localhost:${PORT}`);
   });
 }
 
 bootstrap().catch((err) => {
-  console.error('[SentinelBot] Fatal startup error:', err);
+  console.error('[SouthNey] Fatal startup error:', err);
   process.exit(1);
 });

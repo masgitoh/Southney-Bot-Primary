@@ -44,11 +44,11 @@ healthServer.listen(PORT, '0.0.0.0', () => {
 registerAvatarEvents(client);
 
 client.once(Events.ClientReady, async (readyClient) => {
-  console.log(`[SentinelBot] Aktif sebagai ${readyClient.user.tag}`);
+  console.log(`[SouthNey] Aktif sebagai ${readyClient.user.tag}`);
   try {
     await deploySlashCommands(readyClient.user.id);
   } catch (err) {
-    console.warn('[SentinelBot] Peringatan sinkronisasi slash command:', err.message);
+    console.warn('[SouthNey] Peringatan sinkronisasi slash command:', err.message);
   }
 });
 

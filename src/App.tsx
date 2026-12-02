@@ -62,7 +62,7 @@ export default function App() {
     loadStatus();
   }, [loadStatus]);
 
-  const activeGuildId = selectedGuildId || data?.defaultGuildId || 'demo-guild-sentinel';
+  const activeGuildId = selectedGuildId || data?.defaultGuildId || 'demo-guild-southney';
   const liveGuild = data?.runtime.guilds.find((g) => g.id === activeGuildId);
 
   const channels = liveGuild?.channels.length
@@ -148,7 +148,7 @@ export default function App() {
     });
   };
 
-  const botName = data?.runtime.botTag?.split('#')[0] ?? 'SentinelBot';
+  const botName = data?.runtime.botTag?.split('#')[0] ?? 'SouthNey';
   const botAvatarUrl = data?.runtime.botAvatarUrl ?? BOT_AVATAR_PATH;
   const activeTabLabel = NAV_ITEMS.find((n) => n.key === activeTab)?.label ?? 'Ringkasan';
 
@@ -159,12 +159,12 @@ export default function App() {
         <div className="h-16 px-5 border-b border-slate-200 flex items-center gap-3">
           <img
             src={isSafeDisplayUrl(botAvatarUrl) ? botAvatarUrl : BOT_AVATAR_PATH}
-            alt="SentinelBot"
+            alt="SouthNey"
             referrerPolicy="no-referrer"
             className="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0"
           />
           <span className="font-semibold text-base tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-            SentinelBot
+            SouthNey
           </span>
         </div>
 
@@ -184,7 +184,7 @@ export default function App() {
                 </option>
               ))
             ) : (
-              <option value="demo-guild-sentinel">Nusantara Dev Hub (Simulasi)</option>
+              <option value="demo-guild-southney">Nusantara Dev Hub (Simulasi)</option>
             )}
           </select>
         </div>
@@ -232,7 +232,7 @@ export default function App() {
           />
           <aside className="relative w-64 max-w-[80vw] bg-white h-full border-r border-slate-200 flex flex-col">
             <div className="h-16 px-4 border-b border-slate-200 flex items-center justify-between">
-              <span className="font-semibold text-base text-slate-900">SentinelBot</span>
+              <span className="font-semibold text-base text-slate-900">SouthNey</span>
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}

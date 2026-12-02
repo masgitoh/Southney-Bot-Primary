@@ -1,5 +1,5 @@
 ---
-title: SentinelBot Discord
+title: SouthNey Discord
 emoji: 🛡️
 colorFrom: indigo
 colorTo: slate
@@ -8,7 +8,7 @@ app_port: 7860
 pinned: false
 ---
 
-# SentinelBot — Discord Bot Engine
+# SouthNey — Discord Bot Engine
 
 Engine bot Discord berbasis **discord.js v14** untuk:
 1. **Moderasi Server**: `/ban`, `/kick`, `/timeout`, `/untimeout`, `/warn`, `/warnings`, `/purge`, `/mod-log set|status|disable`

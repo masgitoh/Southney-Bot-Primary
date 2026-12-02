@@ -220,7 +220,7 @@ export function CommandsExportPanel({
               </button>
               <a
                 href="/api/bot/download-engine"
-                download="sentinel-discord-bot.zip"
+                download="southney-discord-bot.zip"
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs font-medium whitespace-nowrap shrink-0"
               >
                 <Download className="w-3.5 h-3.5" />

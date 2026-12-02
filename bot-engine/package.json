@@ -1,5 +1,5 @@
 {
-  "name": "sentinel-discord-bot",
+  "name": "southney-discord-bot",
   "version": "1.0.0",
   "description": "Discord bot engine for moderation, embed/text messaging, and member avatar change logs.",
   "type": "module",

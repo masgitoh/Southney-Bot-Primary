@@ -43,7 +43,7 @@ export function EmbedComposer({
     description:
       'Halo semuanya! Gunakan slash command `/avatar-log set` untuk memilih channel log foto profil member.',
     color: '#5865F2',
-    authorName: 'SentinelBot Official',
+    authorName: 'SouthNey Official',
     authorIconUrl: '',
     footerText: 'Dikirim sebagai Bot',
     thumbnailUrl: '',

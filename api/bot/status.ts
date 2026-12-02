@@ -54,7 +54,7 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
           rawChannels.filter((c) => c.type === 4).map((c) => [c.id, c.name])
         );
         const textChannels = rawChannels
-          .filter((c) => (c.type === 0 || c.type === 5) && c.name !== 'sentinel-bot-state')
+          .filter((c) => (c.type === 0 || c.type === 5) && c.name !== 'southney-bot-state')
           .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
           .map((c) => ({
             id: c.id,
@@ -120,6 +120,6 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
       warningsByUser: {},
     },
     commands: SLASH_COMMANDS_META,
-    defaultGuildId: guilds[0]?.id ?? 'demo-guild-sentinel',
+    defaultGuildId: guilds[0]?.id ?? 'demo-guild-southney',
   });
 }

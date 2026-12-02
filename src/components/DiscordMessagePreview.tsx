@@ -46,7 +46,7 @@ function SafeDiscordImage({
 }
 
 export function DiscordMessagePreview({
-  botName = 'SentinelBot',
+  botName = 'SouthNey',
   botAvatarUrl,
   channelName,
   mode,

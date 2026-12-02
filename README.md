@@ -1,4 +1,4 @@
-# SentinelBot — Discord Moderation, Embed & Avatar Log Bot
+# SouthNey — Discord Moderation, Embed & Avatar Log Bot
 
 Repositori ini mendukung dua mode deployment:
 1. **Mode Vercel Serverless (`api/` + `vercel.json`)** — Gratis tanpa kartu kredit! Menjalankan seluruh Slash Command via HTTP Interactions (`/api/interactions`) dan mengecek perubahan foto profil member secara berkala via `/api/cron/avatar-check` + `cron-job.org`.
@@ -16,7 +16,7 @@ Repositori ini mendukung dua mode deployment:
 ### 1. Persiapan Discord Developer Portal
 1. Buka aplikasi bot Anda di **Discord Developer Portal** → **General Information**, salin **Application ID** (`DISCORD_CLIENT_ID`) dan **Public Key** (`DISCORD_PUBLIC_KEY`).
 2. Di menu **Bot**, salin **Token** (`DISCORD_TOKEN`) dan aktifkan **Server Members Intent** lalu **Save Changes**.
-3. Invite bot ke server dengan scope `bot` + `applications.commands` dan izin moderasi + kirim pesan/embed + Manage Channels (bot membuat 1 channel privat `#sentinel-bot-state` untuk menyimpan konfigurasi dan cache avatar).
+3. Invite bot ke server dengan scope `bot` + `applications.commands` dan izin moderasi + kirim pesan/embed + Manage Channels (bot membuat 1 channel privat `#southney-bot-state` untuk menyimpan konfigurasi dan cache avatar).
 
 ### 2. Deploy ke Vercel dari GitHub
 1. Push repositori ini ke GitHub (`southney bot 1`).

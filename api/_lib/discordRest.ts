@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 
 const DISCORD_API_BASE = 'https://discord.com/api/v10';
-const STATE_CHANNEL_NAME = 'sentinel-bot-state';
+const STATE_CHANNEL_NAME = 'southney-bot-state';
 
 // ASN.1 SPKI prefix for 32-byte Ed25519 public key
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
@@ -158,7 +158,7 @@ async function getOrCreateStateChannel(guildId: string): Promise<string> {
     body: JSON.stringify({
       name: STATE_CHANNEL_NAME,
       type: 0,
-      topic: 'Penyimpanan state otomatis SentinelBot (jangan dihapus).',
+      topic: 'Penyimpanan state otomatis SouthNey (jangan dihapus).',
       permission_overwrites: [
         {
           id: guildId,
@@ -263,7 +263,7 @@ export async function saveGuildState(
   form.append(
     'payload_json',
     JSON.stringify({
-      content: `SentinelBot State · Diperbarui ${new Date().toISOString()}`,
+      content: `SouthNey State · Diperbarui ${new Date().toISOString()}`,
     })
   );
   form.append(
