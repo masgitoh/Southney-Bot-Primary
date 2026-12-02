@@ -68,3 +68,14 @@ export function formatRelativeTimeId(iso: string): string {
   const days = Math.floor(hours / 24);
   return `${days} hari lalu`;
 }
+
+export async function parseApiJson<T = Record<string, unknown>>(res: Response): Promise<T> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new Error(
+      text ? `Server mengembalikan respons non-JSON (${res.status}): ${text.slice(0, 80)}` : `HTTP ${res.status}`
+    );
+  }
+}

@@ -3,6 +3,7 @@ import { Plus, Send, Trash2 } from 'lucide-react';
 import { DiscordMessagePreview } from './DiscordMessagePreview';
 import {
   formatRelativeTimeId,
+  parseApiJson,
   type BotMessageRecord,
   type EmbedPayload,
 } from '../types/client';
@@ -99,7 +100,7 @@ export function EmbedComposer({
           embed: mode === 'embed' ? embed : undefined,
         }),
       });
-      const data = await res.json();
+      const data = await parseApiJson<{ message: BotMessageRecord; error?: string }>(res);
       if (!res.ok) {
         throw new Error(data.error || 'Gagal mengirim pesan.');
       }

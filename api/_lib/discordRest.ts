@@ -171,6 +171,41 @@ async function getOrCreateStateChannel(guildId: string): Promise<string> {
   return created.id;
 }
 
+export async function tryLoadGuildState(guildId: string): Promise<DiscordStateData | null> {
+  try {
+    const channels = await discordFetch<DiscordChannel[]>(`/guilds/${guildId}/channels`);
+    const existing = channels.find((ch) => ch.name === STATE_CHANNEL_NAME && ch.type === 0);
+    if (!existing) return null;
+    const messages = await discordFetch<DiscordMessage[]>(
+      `/channels/${existing.id}/messages?limit=5`
+    );
+    for (const msg of messages) {
+      const att = msg.attachments?.find((a) => a.filename === 'state.json');
+      if (!att) continue;
+      const parsedUrl = new URL(att.url);
+      if (
+        parsedUrl.protocol === 'https:' &&
+        (parsedUrl.hostname.endsWith('discordapp.com') ||
+          parsedUrl.hostname.endsWith('discordapp.net'))
+      ) {
+        const r = await fetch(parsedUrl.toString());
+        if (r.ok) {
+          const parsed = (await r.json()) as Partial<DiscordStateData>;
+          return {
+            ...DEFAULT_STATE,
+            ...parsed,
+            warnings: parsed.warnings ?? {},
+            avatars: parsed.avatars ?? {},
+          };
+        }
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export async function loadGuildState(guildId: string): Promise<{
   stateChannelId: string;
   state: DiscordStateData;
