@@ -154,7 +154,9 @@ class DiscordBotManager {
       try {
         await this.syncSlashCommands();
       } catch (err) {
-        console.warn('[SentinelBot] Slash command sync warning:', err);
+        const msg = err instanceof Error ? err.message : 'Gagal menyinkronkan slash commands.';
+        this.lastError = msg;
+        console.warn(`[SentinelBot] Slash command sync warning: ${msg}`);
       }
     });
 
@@ -791,9 +793,9 @@ class DiscordBotManager {
     }
   }
 
-  async syncSlashCommands(): Promise<{ count: number; scope: 'guild' | 'global' }> {
+  async syncSlashCommands(): Promise<{ count: number; scope: 'guild' | 'global'; warning?: string }> {
     const token = process.env.DISCORD_TOKEN?.trim();
-    const clientId = process.env.DISCORD_CLIENT_ID?.trim() || this.client?.user?.id;
+    const clientId = this.client?.user?.id || process.env.DISCORD_CLIENT_ID?.trim();
     const guildId = process.env.DISCORD_GUILD_ID?.trim();
 
     if (!token || !clientId) {
@@ -804,11 +806,27 @@ class DiscordBotManager {
     const body = slashCommandBuilders.map((b) => b.toJSON());
 
     if (guildId) {
-      await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body });
-      return { count: body.length, scope: 'guild' };
+      const botInGuild = !this.client || !this.connected || this.client.guilds.cache.has(guildId);
+      if (botInGuild) {
+        try {
+          await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body });
+          this.lastError = null;
+          return { count: body.length, scope: 'guild' };
+        } catch (err) {
+          const code = (err as { code?: number } | null)?.code;
+          if (code !== 50001) throw err;
+          // Fall back to global command registration when guild lacks applications.commands scope
+          await rest.put(Routes.applicationCommands(clientId), { body });
+          const warning =
+            "Bot belum memiliki izin 'applications.commands' di server DISCORD_GUILD_ID (invite ulang dengan scope bot + applications.commands). Command didaftarkan secara global.";
+          this.lastError = warning;
+          return { count: body.length, scope: 'global', warning };
+        }
+      }
     }
 
     await rest.put(Routes.applicationCommands(clientId), { body });
+    this.lastError = null;
     return { count: body.length, scope: 'global' };
   }
 
@@ -866,7 +884,7 @@ class DiscordBotManager {
 
   getRuntimeStatus(): BotRuntimeStatus {
     const tokenConfigured = Boolean(process.env.DISCORD_TOKEN?.trim());
-    const clientId = process.env.DISCORD_CLIENT_ID?.trim() || this.client?.user?.id || null;
+    const clientId = this.client?.user?.id || process.env.DISCORD_CLIENT_ID?.trim() || null;
     const guilds: DiscordGuildSummary[] = [];
 
     if (this.client && this.connected) {

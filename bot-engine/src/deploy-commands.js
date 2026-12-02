@@ -23,9 +23,16 @@ export async function deploySlashCommands(clientIdOverride) {
   const body = allCommandBuilders.map((b) => b.toJSON());
 
   if (guildId) {
-    await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body });
-    console.log(`[Deploy] ${body.length} slash commands didaftarkan ke Guild ${guildId}`);
-    return;
+    try {
+      await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body });
+      console.log(`[Deploy] ${body.length} slash commands didaftarkan ke Guild ${guildId}`);
+      return;
+    } catch (err) {
+      if (err?.code !== 50001) throw err;
+      console.warn(
+        `[Deploy] Missing Access pada Guild ${guildId} (pastikan bot di-invite dengan scope applications.commands). Beralih ke pendaftaran Global...`
+      );
+    }
   }
 
   await rest.put(Routes.applicationCommands(clientId), { body });
