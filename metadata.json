@@ -1,0 +1,6 @@
+{
+  "name": "SentinelBot — Discord Moderation, Embed & Avatar Log Console",
+  "description": "Discord bot for server moderation, rich embed and plain text messaging, and automated member profile photo change logging via configurable slash commands.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
